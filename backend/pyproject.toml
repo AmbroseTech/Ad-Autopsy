@@ -1,0 +1,18 @@
+[project]
+name = "adautopsy-backend"
+version = "1.0.0"
+description = "AdAutopsy - AI-powered advertising intelligence and creative optimization backend"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
