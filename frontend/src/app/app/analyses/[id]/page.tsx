@@ -1,7 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import {
+  ArrowLeft,
+  Bookmark,
+  Check,
+  Clock,
+  FileText,
+  FlaskConical,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -11,73 +22,61 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  AlertTriangle,
-  Bookmark,
-  CheckCircle2,
-  FileDown,
-  Info,
-  Sparkles,
-} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
+  FindingCard,
+  GlassCard,
+  GlassTabBar,
+  PrimaryButton,
+  ScoreBadge,
+  SecondaryButton,
+  StatusIndicator,
+} from "@/components/ui";
+import { VideoTimelinePlayer } from "@/components/ui/VideoTimelinePlayer";
+import {
   apiFetch,
-  formatCategoryLabel,
   type Analysis,
   type Creative,
   type ReportItem,
   type Variation,
 } from "@/lib/api";
 
-const SEVERITY_STYLES: Record<string, string> = {
-  critical: "border-rose-500/40 bg-rose-500/10 text-rose-300",
-  high: "border-orange-500/40 bg-orange-500/10 text-orange-300",
-  medium: "border-amber-500/40 bg-amber-500/10 text-amber-300",
-  low: "border-sky-500/40 bg-sky-500/10 text-sky-300",
-  strength: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
-};
-
-export default function AnalysisReportPage() {
+export default function AnalysisWorkspacePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const analysisId = params.id;
-
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [creative, setCreative] = useState<Creative | null>(null);
   const [variations, setVariations] = useState<Variation[]>([]);
+  const [activeTab, setActiveTab] = useState("findings");
+  const [seekSec, setSeekSec] = useState<number | null>(null);
   const [generatingVars, setGeneratingVars] = useState(false);
-  const [creatingReport, setCreatingReport] = useState(false);
-  const [error, setError] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [promotedVarId, setPromotedVarId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    if (!analysisId) return;
-    try {
-      const a = await apiFetch<Analysis>(`/analyses/${analysisId}`);
-      setAnalysis(a);
-      const [c, vars] = await Promise.all([
-        apiFetch<Creative>(`/creatives/${a.creative_id}`),
-        apiFetch<Variation[]>(`/creatives/${a.creative_id}/variations`),
-      ]);
-      setCreative(c);
-      setVariations(vars);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load autopsy report.");
-    }
-  }, [analysisId]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const loadAnalysis = useCallback(async () => {
+    if (!params?.id) return;
+    const a = await apiFetch<Analysis>(`/analyses/${params.id}`);
+    setAnalysis(a);
+    const [c, vList] = await Promise.all([
+      apiFetch<Creative>(`/creatives/${a.creative_id}`),
+      apiFetch<Variation[]>(`/creatives/${a.creative_id}/variations`).catch(() => []),
+    ]);
+    setCreative(c);
+    setVariations(vList);
+  }, [params?.id]);
 
   const handleGenerateVariations = async () => {
     if (!creative) return;
     setGeneratingVars(true);
     try {
-      const fresh = await apiFetch<Variation[]>(`/creatives/${creative.id}/variations`, {
+      const created = await apiFetch<Variation[]>(`/creatives/${creative.id}/variations`, {
         method: "POST",
         body: JSON.stringify({}),
       });
-      setVariations((prev) => [...fresh, ...prev]);
+      setVariations(created);
+      setActiveTab("studio");
+      setToast("Generated 5 new angle variations ready for A/B testing.");
     } finally {
       setGeneratingVars(false);
     }
@@ -88,253 +87,368 @@ export default function AnalysisReportPage() {
       `/variations/${v.id}/save?saved=${!v.is_saved}`,
       { method: "PATCH" }
     );
-    setVariations((prev) => prev.map((item) => (item.id === v.id ? updated : item)));
+    setVariations((prev) => prev.map((x) => (x.id === v.id ? updated : x)));
   };
 
-  const handleExportPdf = async () => {
-    if (!analysis) return;
-    setCreatingReport(true);
+  const handlePromoteToExperiment = async (v: Variation) => {
+    setPromotedVarId(v.id);
     try {
-      const rep = await apiFetch<ReportItem>("/reports", {
+      await apiFetch(`/variations/${v.id}/promote-experiment`, { method: "POST" });
+      setVariations((prev) => prev.map((x) => (x.id === v.id ? { ...x, is_saved: true } : x)));
+      setToast("Saved as a Control vs Challenger A/B Experiment! Opening Experiment Lab...");
+      setTimeout(() => router.push("/app/experiments"), 900);
+    } finally {
+      setPromotedVarId(null);
+    }
+  };
+
+  const handleExportAgencyReport = async () => {
+    if (!analysis || !creative) return;
+    setExportingPdf(true);
+    try {
+      const report = await apiFetch<ReportItem>("/reports", {
         method: "POST",
         body: JSON.stringify({
           workspace_id: analysis.workspace_id,
           analysis_id: analysis.id,
-          agency_white_label: false,
+          title: `Creative Autopsy — ${creative.title}`,
+          report_type: "agency_client",
+          agency_white_label: true,
         }),
       });
-      router.push(`/app/reports?highlight=${rep.id}`);
+      setToast(`Branded report "${report.title}" generated. Redirecting to Agency Reports...`);
+      setTimeout(() => router.push("/app/reports"), 900);
     } finally {
-      setCreatingReport(false);
+      setExportingPdf(false);
     }
   };
 
-  const scoreChartData = (analysis?.scores || []).map((s) => ({
-    name: s.label.replace(" & ", "/").slice(0, 14),
-    score: s.score,
-  }));
+  const isVideo = creative?.creative_type === "video";
+  const scoreChartData =
+    analysis?.scores.map((s) => ({
+      name: s.label.replace(" & ", " ").split(" ").slice(0, 2).join(" "),
+      score: Math.round(s.score),
+    })) || [];
+
+  const tabs = [
+    { id: "findings", label: "Findings & Evidence", count: analysis?.findings.length || 0 },
+    ...(isVideo ? [{ id: "timeline", label: "Video Timestamps", count: analysis?.timeline_events.length || 0 }] : []),
+    { id: "scores", label: "10-Dim Breakdown", count: analysis?.scores.length || 0 },
+    { id: "studio", label: "AI Replacements (5)", count: variations.length },
+  ];
 
   return (
-    <AppShell>
-      {error && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-300">
-          {error}
+    <AppShell onWorkspaceReady={loadAnalysis}>
+      {!analysis || !creative ? (
+        <div className="py-16 text-center text-xs text-[var(--text-secondary)]">
+          Loading creative autopsy workspace...
         </div>
-      )}
-
-      {analysis && (
-        <div className="space-y-8">
-          {/* Header Banner */}
-          <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-800 bg-[#111827] p-6">
-            <div className="max-w-2xl">
-              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
-                Creative Autopsy Report &bull; {analysis.engine_version}
-              </div>
-              <h1 className="mt-1.5 text-2xl font-bold text-white">
-                {creative?.title || "Creative Diagnostic"}
-              </h1>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">{analysis.summary}</p>
-              <div className="mt-3 flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs text-slate-400">
-                <Info className="h-4 w-4 shrink-0 text-sky-400" />
-                <span>{analysis.data_notice}</span>
+      ) : (
+        <div className="space-y-6">
+          {/* Top Breadcrumb & Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Link
+                href="/app/creatives"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                aria-label="Back to library"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="uppercase">{creative.platform}</span>
+                  <span>&bull;</span>
+                  <span className="capitalize">{creative.creative_type}</span>
+                  {isVideo && <StatusIndicator status="info" label="Timestamped Video Autopsy" />}
+                </div>
+                <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                  {creative.title}
+                </h1>
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-3">
-              <div className="rounded-2xl border border-indigo-500/40 bg-indigo-950/30 px-6 py-4 text-right">
-                <div className="text-xs uppercase tracking-wider text-indigo-300">Ad Health Score</div>
-                <div className="mt-1 text-4xl font-extrabold text-white">
-                  {analysis.overall_score?.toFixed(1) ?? "—"}
-                  <span className="ml-1.5 text-lg font-semibold text-emerald-400">
-                    ({analysis.grade || "N/A"})
-                  </span>
-                </div>
-                <div className="mt-1 text-xs text-slate-400">
-                  Confidence: {Math.round((analysis.confidence || 0) * 100)}%
-                </div>
-              </div>
-              <button
-                onClick={handleExportPdf}
-                disabled={creatingReport}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
-              >
-                <FileDown className="h-4 w-4" />
-                {creatingReport ? "Generating PDF..." : "Export Executive PDF Report"}
-              </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ScoreBadge score={analysis.overall_score} grade={analysis.grade} size="lg" />
+              <SecondaryButton onClick={handleExportAgencyReport} disabled={exportingPdf}>
+                <FileText className="h-4 w-4" />
+                {exportingPdf ? "Generating..." : "Export Agency PDF"}
+              </SecondaryButton>
+              <PrimaryButton onClick={handleGenerateVariations} loading={generatingVars}>
+                <Sparkles className="h-4 w-4" />
+                Generate 5 Replacements
+              </PrimaryButton>
             </div>
           </div>
 
-          {/* Preview + 10-Dimension Chart */}
-          <div className="grid gap-6 lg:grid-cols-5">
-            <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 lg:col-span-2">
-              <h2 className="text-sm font-semibold text-white">Inspected Creative</h2>
-              {creative?.file_url ? (
-                <img
-                  src={creative.file_url}
-                  alt={creative.title}
-                  className="mt-3 max-h-72 w-full rounded-xl border border-slate-800 object-contain bg-slate-950"
+          {toast && (
+            <div className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-bg)] px-4 py-3 text-xs font-medium text-[var(--accent-bright)]">
+              {toast}
+            </div>
+          )}
+
+          {/* Two-Column Flagship Workspace: Left Creative Preview + Right Diagnostic Summary */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Prominent Creative Preview */}
+            <div className="space-y-4 lg:col-span-5">
+              {isVideo ? (
+                <VideoTimelinePlayer
+                  videoUrl={creative.file_url}
+                  durationFallback={Number(creative.media_metadata?.duration_seconds) || 18}
+                  events={analysis.timeline_events}
+                  seekToSec={seekSec}
                 />
               ) : (
-                <div className="mt-3 rounded-xl border border-slate-800 bg-slate-900 p-6 text-xs text-slate-400">
-                  Copy-only creative
+                <GlassCard className="overflow-hidden">
+                  {creative.file_url || creative.thumbnail_url ? (
+                    <div className="border-b border-[var(--border-subtle)] bg-[#070A10]">
+                      <img
+                        src={creative.file_url || creative.thumbnail_url || ""}
+                        alt={creative.title}
+                        className="mx-auto max-h-[380px] w-full object-contain"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="space-y-3 p-5 text-xs">
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">Headline</div>
+                      <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">
+                        {creative.headline || "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                        Primary Copy
+                      </div>
+                      <p className="mt-1 leading-relaxed text-[var(--text-secondary)]">
+                        {creative.primary_text || "—"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+                      <span className="text-[var(--text-muted)]">
+                        CTA:{" "}
+                        <strong className="text-[var(--text-primary)]">
+                          {creative.cta_text || "None"}
+                        </strong>
+                      </span>
+                      {creative.target_audience && (
+                        <span className="text-[var(--text-muted)]">
+                          Audience: {creative.target_audience}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </GlassCard>
+              )}
+
+              {/* Data Integrity Notice */}
+              <GlassCard solid className="flex items-start gap-2.5 p-4 text-[11px] text-[var(--text-secondary)]">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
+                <span>{analysis.data_notice}</span>
+              </GlassCard>
+            </div>
+
+            {/* Right Tabbed Diagnostic Panel */}
+            <div className="space-y-5 lg:col-span-7">
+              <GlassCard className="p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-medium text-[var(--text-secondary)]">
+                    Executive Summary
+                  </div>
+                  <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                    Confidence: {Math.round((analysis.confidence || 0.85) * 100)}%
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">
+                  {analysis.summary}
+                </p>
+              </GlassCard>
+
+              <GlassTabBar
+                tabs={tabs}
+                activeId={activeTab}
+                onChange={setActiveTab}
+                variant="pill"
+              />
+
+              {activeTab === "findings" && (
+                <div className="space-y-3">
+                  {analysis.findings.map((f) => (
+                    <FindingCard
+                      key={f.id}
+                      finding={f}
+                      onJumpTimestamp={
+                        isVideo
+                          ? (sec) => {
+                              setSeekSec(sec);
+                            }
+                          : undefined
+                      }
+                    />
+                  ))}
                 </div>
               )}
-              <dl className="mt-4 space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <dt className="text-slate-500">Platform</dt>
-                  <dd className="font-medium capitalize text-slate-200">{creative?.platform}</dd>
-                </div>
-                {creative?.headline && (
-                  <div>
-                    <dt className="text-slate-500">Headline</dt>
-                    <dd className="mt-0.5 text-slate-200">{creative.headline}</dd>
-                  </div>
-                )}
-                {creative?.cta_text && (
-                  <div className="flex justify-between">
-                    <dt className="text-slate-500">CTA</dt>
-                    <dd className="font-semibold text-indigo-300">{creative.cta_text}</dd>
-                  </div>
-                )}
-              </dl>
-            </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 lg:col-span-3">
-              <h2 className="text-sm font-semibold text-white">10-Dimension Score Breakdown</h2>
-              <div className="mt-3 h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={scoreChartData} margin={{ top: 10, right: 12, left: -16, bottom: 24 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fill: "#94a3b8", fontSize: 10 }}
-                      angle={-25}
-                      textAnchor="end"
-                      interval={0}
-                    />
-                    <YAxis domain={[0, 100]} tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#0f172a",
-                        borderColor: "#334155",
-                        fontSize: 12,
-                      }}
-                    />
-                    <Bar dataKey="score" fill="#10b981" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-
-          {/* Evidence-Backed Findings */}
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-white">
-              Evidence-Backed Findings ({analysis.findings.length})
-            </h2>
-            <div className="space-y-3">
-              {analysis.findings.map((f) => (
-                <div
-                  key={f.id}
-                  className="rounded-2xl border border-slate-800 bg-[#111827] p-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      {f.severity === "strength" ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                      ) : (
-                        <AlertTriangle className="h-4 w-4 text-amber-400" />
-                      )}
-                      <h3 className="text-sm font-semibold text-white">{f.title}</h3>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                      <span
-                        className={`rounded-md border px-2 py-0.5 font-semibold uppercase ${
-                          SEVERITY_STYLES[f.severity] || SEVERITY_STYLES.medium
-                        }`}
+              {activeTab === "timeline" && isVideo && (
+                <GlassCard className="p-5">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <Clock className="h-4 w-4 text-[var(--accent-bright)]" />
+                    <span>Weak Moments &amp; Pacing Timeline</span>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Click any moment to scrub the video player on the left directly to that second.
+                  </p>
+                  <div className="mt-4 space-y-2.5">
+                    {analysis.timeline_events.map((ev, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setSeekSec(ev.start_sec ?? ev.timestamp)}
+                        className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3.5 text-left transition hover:border-[var(--accent-border)]"
                       >
-                        {f.severity}
-                      </span>
-                      <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-300">
-                        {formatCategoryLabel(f.category)}
-                      </span>
-                      <span className="text-slate-400">
-                        {Math.round(f.confidence * 100)}% confidence &bull; {f.location}
-                      </span>
-                    </div>
+                        <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-primary)]">
+                          <span>{ev.label}</span>
+                          <span className="font-mono text-[var(--accent-bright)] tabular-nums">
+                            Jump to {(ev.start_sec ?? ev.timestamp).toFixed(1)}s
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[var(--text-secondary)]">{ev.note}</p>
+                        {ev.recommendation && (
+                          <p className="mt-1.5 text-xs font-medium text-[var(--accent-bright)]">
+                            Recommended fix: {ev.recommendation}
+                          </p>
+                        )}
+                      </button>
+                    ))}
                   </div>
-                  <div className="mt-3 grid gap-3 text-xs md:grid-cols-3">
-                    <div className="rounded-xl bg-slate-900/70 p-3">
-                      <div className="font-semibold text-slate-400">Observed</div>
-                      <p className="mt-1 leading-relaxed text-slate-200">{f.observation}</p>
-                    </div>
-                    <div className="rounded-xl bg-slate-900/70 p-3">
-                      <div className="font-semibold text-slate-400">Why It Matters</div>
-                      <p className="mt-1 leading-relaxed text-slate-200">{f.why_it_matters}</p>
-                    </div>
-                    <div className="rounded-xl bg-indigo-950/30 p-3 ring-1 ring-indigo-500/20">
-                      <div className="font-semibold text-indigo-300">Recommended Fix</div>
-                      <p className="mt-1 leading-relaxed text-slate-100">{f.recommendation}</p>
-                      <div className="mt-2 text-[11px] text-emerald-400">
-                        Measure: {f.metric_to_measure}
+                </GlassCard>
+              )}
+
+              {activeTab === "scores" && (
+                <GlassCard className="p-5">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    10-Dimension Breakdown
+                  </h3>
+                  <div className="mt-4 h-56 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={scoreChartData} margin={{ top: 8, right: 8, left: -20, bottom: 24 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                        <XAxis
+                          dataKey="name"
+                          tick={{ fill: "var(--text-muted)", fontSize: 10 }}
+                          angle={-24}
+                          textAnchor="end"
+                          interval={0}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis domain={[0, 100]} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "var(--bg-card-solid)",
+                            border: "1px solid var(--border-subtle)",
+                            borderRadius: "12px",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Bar dataKey="score" fill="var(--accent)" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                    {analysis.scores.map((s) => (
+                      <div
+                        key={s.id}
+                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3"
+                      >
+                        <div className="flex items-center justify-between text-xs font-semibold">
+                          <span className="text-[var(--text-primary)]">{s.label}</span>
+                          <span className="text-[var(--accent-bright)] tabular-nums">
+                            {Math.round(s.score)}/100
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                          {s.rationale}
+                        </p>
                       </div>
-                    </div>
+                    ))}
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
+                </GlassCard>
+              )}
 
-          {/* AI Improvement Studio */}
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-white">AI Creative Improvement Studio</h2>
-                <p className="text-xs text-slate-400">
-                  Generate testable headline, hook, and CTA alternatives across strategic angles.
-                </p>
-              </div>
-              <button
-                onClick={handleGenerateVariations}
-                disabled={generatingVars}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
-              >
-                <Sparkles className="h-4 w-4" />
-                {generatingVars ? "Generating..." : "Generate 5 Fresh Variations"}
-              </button>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              {variations.map((v) => (
-                <div
-                  key={v.id}
-                  className="rounded-2xl border border-slate-800 bg-[#111827] p-5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-md bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
-                      {v.angle}
-                    </span>
-                    <button
-                      onClick={() => handleToggleSave(v)}
-                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                        v.is_saved
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                      }`}
-                    >
-                      <Bookmark className="h-3.5 w-3.5" />
-                      {v.is_saved ? "Saved" : "Save"}
-                    </button>
-                  </div>
-                  <div className="mt-3 text-sm font-bold text-white">{v.headline}</div>
-                  <div className="mt-1.5 text-xs font-medium text-indigo-300">Hook: {v.hook}</div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-300">{v.primary_text}</p>
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-3 text-[11px]">
-                    <span className="font-semibold text-emerald-400">CTA: {v.cta_text}</span>
-                    <span className="text-slate-500">{v.difference_explanation}</span>
-                  </div>
+              {activeTab === "studio" && (
+                <div className="space-y-3">
+                  {variations.length === 0 ? (
+                    <GlassCard className="p-6 text-center">
+                      <p className="text-sm font-medium text-[var(--text-primary)]">
+                        Turn diagnosis into 5 replacement ads
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        Generate 5 distinct angles with clear difference explanations and 1-click
+                        A/B experiment promotion.
+                      </p>
+                      <PrimaryButton
+                        onClick={handleGenerateVariations}
+                        loading={generatingVars}
+                        className="mt-4"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        Generate 5 Alternatives
+                      </PrimaryButton>
+                    </GlassCard>
+                  ) : (
+                    variations.map((v) => (
+                      <GlassCard key={v.id} solid className="p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-bg)] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-bright)]">
+                            {v.angle.replace("_", " ")}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <SecondaryButton
+                              onClick={() => handleToggleSave(v)}
+                              className="h-8 px-3 text-xs"
+                            >
+                              {v.is_saved ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Bookmark className="h-3.5 w-3.5" />}
+                              {v.is_saved ? "Saved" : "Save"}
+                            </SecondaryButton>
+                            <PrimaryButton
+                              onClick={() => handlePromoteToExperiment(v)}
+                              loading={promotedVarId === v.id}
+                              className="h-8 px-3 text-xs"
+                            >
+                              <FlaskConical className="h-3.5 w-3.5" />
+                              Save as A/B Experiment
+                            </PrimaryButton>
+                          </div>
+                        </div>
+                        <h4 className="mt-3 text-sm font-semibold text-[var(--text-primary)]">
+                          {v.headline}
+                        </h4>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                          {v.primary_text}
+                        </p>
+                        <div className="mt-3 grid gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3 text-[11px] sm:grid-cols-2">
+                          <div>
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              How it differs:{" "}
+                            </span>
+                            <span className="text-[var(--text-secondary)]">
+                              {v.difference_explanation}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              CTA &amp; Test Hypothesis:{" "}
+                            </span>
+                            <span className="text-[var(--accent-bright)]">{v.cta_text}</span>{" "}
+                            <span className="text-[var(--text-secondary)]">&mdash; {v.hypothesis}</span>
+                          </div>
+                        </div>
+                      </GlassCard>
+                    ))
+                  )}
                 </div>
-              ))}
+              )}
             </div>
           </div>
         </div>

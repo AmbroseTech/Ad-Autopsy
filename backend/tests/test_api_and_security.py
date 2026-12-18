@@ -252,3 +252,79 @@ def test_pesapal_backend_provider_checkout_and_verify():
         }
         status_res = provider.verify_transaction("trk-999")
         assert status_res["normalized_status"] == "completed"
+
+
+def test_variation_promote_to_experiment_and_performance_correlations(client):
+    token, ws_id, _ = _register_user(client, "corr")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Create two creatives (one strong, one weak)
+    c1 = client.post(
+        "/api/v1/creatives",
+        headers=headers,
+        data={
+            "workspace_id": ws_id,
+            "title": "Strong Ad A",
+            "creative_type": "text",
+            "platform": "meta",
+            "headline": "Why 10,000 teams save 8 hours weekly with automated reporting",
+            "primary_text": "Cut manual reporting time by 70% with verified dashboards and a 60-day guarantee.",
+            "cta_text": "Start Free Trial",
+            "target_audience": "SaaS CFOs",
+        },
+    )
+    assert c1.status_code == 201, c1.text
+    c1_id = c1.json()["id"]
+
+    c2 = client.post(
+        "/api/v1/creatives",
+        headers=headers,
+        data={
+            "workspace_id": ws_id,
+            "title": "Weak Ad B",
+            "creative_type": "text",
+            "platform": "meta",
+            "headline": "Introducing our new modern solution for everyone",
+            "primary_text": "We made a product.",
+            "cta_text": "More Info",
+        },
+    )
+    assert c2.status_code == 201, c2.text
+    c2_id = c2.json()["id"]
+
+    # Run analyses on both
+    assert client.post("/api/v1/analyses", headers=headers, json={"workspace_id": ws_id, "creative_id": c1_id}).status_code == 201
+    assert client.post("/api/v1/analyses", headers=headers, json={"workspace_id": ws_id, "creative_id": c2_id}).status_code == 201
+
+    # Generate 5 variations and promote the first to an A/B experiment
+    vars_res = client.post(f"/api/v1/creatives/{c2_id}/variations", headers=headers, json={})
+    assert vars_res.status_code == 201
+    assert len(vars_res.json()) >= 5
+    first_var_id = vars_res.json()[0]["id"]
+
+    promo_res = client.post(f"/api/v1/variations/{first_var_id}/promote-experiment", headers=headers)
+    assert promo_res.status_code == 201, promo_res.text
+    promo_exp = promo_res.json()
+    assert len(promo_exp["variants"]) == 2
+
+    # Upload real CSV performance matching both creatives
+    csv_bytes = (
+        b"creative_label,platform,date,impressions,clicks,conversions,spend,revenue\n"
+        b"Strong Ad A,meta,2026-12-01,20000,600,60,400,2400\n"
+        b"Weak Ad B,meta,2026-12-01,20000,140,8,400,320\n"
+    )
+    imp_res = client.post(
+        "/api/v1/performance/imports",
+        headers=headers,
+        data={"workspace_id": ws_id, "source_name": "Test CSV", "currency": "USD"},
+        files={"file": ("perf.csv", csv_bytes, "text/csv")},
+    )
+    assert imp_res.status_code == 201, imp_res.text
+
+    corr_res = client.get(f"/api/v1/performance/correlations?workspace_id={ws_id}", headers=headers)
+    assert corr_res.status_code == 200, corr_res.text
+    corr = corr_res.json()
+    assert corr["has_correlations"] is True
+    assert corr["matched_count"] == 2
+    assert corr["matched_creatives"][0]["title"] == "Strong Ad A"
+    assert len(corr["dimension_learnings"]) >= 1

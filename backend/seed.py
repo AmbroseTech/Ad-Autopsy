@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import secrets
+import shutil
+import subprocess
 import uuid
 from pathlib import Path
 
@@ -30,7 +32,7 @@ from app.models.entities import (
     WorkspaceMember,
 )
 from app.services.billing_service import PLANS
-from app.services.media_processor import extract_image_metadata
+from app.services.media_processor import extract_image_metadata, extract_video_metadata
 from app.services.performance_service import evaluate_ab_significance, parse_performance_csv
 from app.services.report_service import generate_autopsy_pdf
 from app.services.studio_service import generate_creative_variations
@@ -85,6 +87,52 @@ def _create_sample_ad_image(
 
     img.save(out_path, format="PNG")
     return str(out_path)
+
+
+def _create_sample_ad_video(filename: str) -> tuple[str | None, dict, str | None]:
+    """Generate a real playable 18s vertical MP4 sample ad creative using ffmpeg when available."""
+    settings = get_settings()
+    settings.ensure_directories()
+    out_path = Path(settings.UPLOAD_DIR) / filename
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin:
+        try:
+            subprocess.run(
+                [
+                    ffmpeg_bin,
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=size=720x1280:rate=24:duration=18",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=440:duration=18",
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-preset",
+                    "ultrafast",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "64k",
+                    "-shortest",
+                    str(out_path),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+            meta, thumb = extract_video_metadata(str(out_path))
+            return str(out_path), meta, thumb
+        except Exception:
+            pass
+    # Fallback metadata if ffmpeg is unavailable in minimal environments
+    return None, {"duration_seconds": 18.0, "width": 720, "height": 1280, "has_audio": True}, None
 
 
 def seed() -> dict[str, str]:
@@ -238,6 +286,38 @@ def seed() -> dict[str, str]:
             db.refresh(analysis)
             created_analyses.append(analysis)
 
+        # Sample Video Creative (18s TikTok/Reels vertical video with timestamped autopsy)
+        vid_path, vid_meta, vid_thumb = _create_sample_ad_video("sample_sleep_tiktok_video.mp4")
+        video_creative = Creative(
+            workspace_id=ws.id,
+            brand_id=brand.id,
+            title="Kinetix Night Reset — 18s UGC Hook Video (TikTok 9:16)",
+            creative_type="video",
+            platform="tiktok",
+            objective="conversions",
+            target_audience="Remote professionals aged 26-44 struggling with late-night screen fatigue",
+            headline="Still wide awake at 2 AM after staring at screens all day?",
+            primary_text="Watch how 14,200 remote workers unwind 28 minutes faster without melatonin grogginess. 60-day trial.",
+            cta_text="Learn More",
+            landing_page_url="https://example.com/video-offer",
+            file_path=vid_path,
+            thumbnail_path=vid_thumb,
+            mime_type="video/mp4" if vid_path else None,
+            file_size_bytes=Path(vid_path).stat().st_size if vid_path and Path(vid_path).exists() else 0,
+            media_metadata=vid_meta,
+            tags=["sample", "tiktok", "video"],
+            is_sample=True,
+        )
+        db.add(video_creative)
+        db.flush()
+        created_creatives.append(video_creative)
+        vid_analysis = Analysis(workspace_id=ws.id, creative_id=video_creative.id, status="queued")
+        db.add(vid_analysis)
+        db.commit()
+        execute_analysis_job(vid_analysis.id, db=db)
+        db.refresh(vid_analysis)
+        created_analyses.append(vid_analysis)
+
         # Generate variations for the first creative
         for v in generate_creative_variations(created_creatives[0]):
             db.add(GeneratedVariation(workspace_id=ws.id, creative_id=created_creatives[0].id, **v))
@@ -247,12 +327,13 @@ def seed() -> dict[str, str]:
 Kinetix Sleep — 28-Min Faster Rest (Meta 1:1),meta,2026-12-01,42000,1134,98,840.00,4704.00
 Kinetix Generic Brand Awareness Banner (Needs Work),tiktok,2026-12-01,38500,269,11,690.00,528.00
 MetricPulse SaaS — CFO Pipeline Audit (LinkedIn),linkedin,2026-12-02,19400,485,34,920.00,6800.00
+Kinetix Night Reset — 18s UGC Hook Video (TikTok 9:16),tiktok,2026-12-03,56000,1456,112,960.00,5376.00
 """
         batch = PerformanceImport(
             workspace_id=ws.id,
             source_name="Sample Q4 Campaign CSV (Demo Data)",
             currency="USD",
-            row_count=3,
+            row_count=4,
             is_sample=True,
         )
         db.add(batch)

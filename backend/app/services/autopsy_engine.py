@@ -301,27 +301,89 @@ def run_deterministic_autopsy(creative: Creative) -> dict[str, Any]:
                 )
             )
     elif creative.creative_type == "video":
-        duration = float(meta.get("duration_seconds", 0.0) or 0.0)
+        duration = float(meta.get("duration_seconds", 0.0) or 18.0)
+        mid_start = round(min(3.0, duration * 0.2), 1)
+        mid_end = round(min(8.0, duration * 0.48), 1)
+        pace_start = round(min(mid_end, duration * 0.5), 1)
+        pace_end = round(max(pace_start + 2.0, duration - 3.5), 1)
+        cta_start = round(max(0.0, duration - 3.0), 1)
+
+        hook_weak = hook_score < 72
+        value_weak = value_score < 72
+        cta_val = (creative.cta_text or "").strip()
+        cta_weak = len(cta_val) < 3 or cta_val.lower() in {"click here", "learn more", "more info"}
+
         timeline_events = [
             {
                 "timestamp": 0.0,
-                "label": "Opening Hook Window (0-3s)",
-                "status": "attention_critical",
-                "note": "First 3 seconds determine ~65% of feed retention. Verify product or problem appears immediately.",
+                "start_sec": 0.0,
+                "end_sec": mid_start,
+                "label": "Opening Hook Window (0:00–0:03)",
+                "severity": "critical" if hook_weak else "strength",
+                "status": "attention_critical" if hook_weak else "strong",
+                "note": (
+                    "Weak opening hook detected: lead with a sharper visual disruption or quantified pain point in the first 2.5s."
+                    if hook_weak
+                    else "Strong hook cues detected in opening headline; verify first frame shows the subject immediately."
+                ),
+                "recommendation": "Open on the exact buyer pain point or result within 1.5s with high-contrast on-screen text.",
             },
             {
-                "timestamp": min(3.0, duration * 0.25) if duration else 3.0,
-                "label": "Value Proposition Reveal",
+                "timestamp": mid_start,
+                "start_sec": mid_start,
+                "end_sec": mid_end,
+                "label": f"Value Proposition Reveal ({int(mid_start)}s–{int(mid_end)}s)",
+                "severity": "warning" if value_weak else "strength",
                 "status": "check_pacing",
-                "note": "Ensure primary benefit is stated visually with captions for sound-off viewers.",
+                "note": (
+                    "Primary benefit lacks concrete measurable proof before the 8-second drop-off mark."
+                    if value_weak
+                    else "Clear value proposition cues; reinforce with burned-in captions for sound-off viewers."
+                ),
+                "recommendation": "Show a concrete before/after or quantified proof point before second 8.",
             },
             {
-                "timestamp": max(0.0, round(duration - 3.0, 1)) if duration else 12.0,
-                "label": "CTA & End Card",
+                "timestamp": pace_start,
+                "start_sec": pace_start,
+                "end_sec": pace_end,
+                "label": f"Mid-Roll Retention & Pacing ({int(pace_start)}s–{int(pace_end)}s)",
+                "severity": "warning" if duration > 25 else "info",
+                "status": "check_pacing",
+                "note": "Insert a visual pattern interrupt (angle cut, product close-up, or social proof overlay) to prevent mid-roll decay.",
+                "recommendation": "Keep scene cuts between 2.0–3.5s and overlay 1 verified customer proof point.",
+            },
+            {
+                "timestamp": cta_start,
+                "start_sec": cta_start,
+                "end_sec": round(duration, 1),
+                "label": f"CTA & End Card ({int(cta_start)}s–{int(round(duration))}s)",
+                "severity": "critical" if cta_weak else "strength",
                 "status": "cta_window",
-                "note": "Display clear offer, brand mark, and action prompt for at least 2.5 seconds.",
+                "note": (
+                    "Weak or generic CTA in the closing window risks losing high-intent viewers."
+                    if cta_weak
+                    else "Clear CTA window — hold the offer, URL, and action prompt on screen for at least 2.5s."
+                ),
+                "recommendation": "Pair a specific action verb with risk reversal (e.g., 'Start 60-Day Trial') for the final 3 seconds.",
             },
         ]
+
+        if hook_weak:
+            findings.append(
+                FindingResult(
+                    title="0:00–0:03 opening hook window risks early thumb-stop loss",
+                    dimension="hook_strength",
+                    severity="high",
+                    category="inferred_heuristic",
+                    confidence=0.86,
+                    observation=f"Hook strength scored {hook_score:.0f}/100 for a {duration:.1f}s {creative.platform.title()} video creative.",
+                    location="Video 0:00–0:03",
+                    why_it_matters="Over half of mobile feed impressions drop before second 3 without immediate visual or verbal tension.",
+                    recommendation="Replace the opening 3 seconds with a quantified outcome or direct callout of the target audience.",
+                    metric_to_measure="3-second Thumbstop Rate & Hook Hold Rate",
+                    timestamp_seconds=0.5,
+                )
+            )
         if duration > 45:
             visual_score -= 10.0
             findings.append(
@@ -348,11 +410,11 @@ def run_deterministic_autopsy(creative: Creative) -> dict[str, Any]:
                     category="directly_observed",
                     confidence=0.80,
                     observation="No audio track detected or audio metadata unavailable.",
-                    location="Video audio track",
+                    location="Video audio track (0:00–0:05)",
                     why_it_matters="A large share of mobile feed viewers watch on mute, while sound-on viewers expect crisp audio cues.",
                     recommendation="Include high-contrast burned-in captions and clear on-screen callouts.",
                     metric_to_measure="Average watch time",
-                    timestamp_seconds=0.5,
+                    timestamp_seconds=4.0,
                 )
             )
 

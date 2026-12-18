@@ -61,6 +61,8 @@ export interface Finding {
   timestamp_seconds?: number | null;
 }
 
+export type FindingItem = Finding;
+
 export interface Analysis {
   id: string;
   workspace_id: string;
@@ -75,14 +77,51 @@ export interface Analysis {
   data_notice: string;
   timeline_events: Array<{
     timestamp: number;
+    start_sec?: number;
+    end_sec?: number;
     label: string;
-    status: string;
+    severity?: "critical" | "warning" | "strength" | "info";
+    status?: string;
     note: string;
+    recommendation?: string;
   }>;
   created_at: string;
   completed_at?: string | null;
   scores: AnalysisScore[];
   findings: Finding[];
+}
+
+export interface PerformanceCorrelationResponse {
+  has_correlations: boolean;
+  matched_count: number;
+  summary_insight: string;
+  matched_creatives: Array<{
+    creative_id: string;
+    analysis_id: string;
+    title: string;
+    creative_type: string;
+    platform: string;
+    overall_score: number;
+    grade?: string | null;
+    impressions: number;
+    clicks: number;
+    conversions: number;
+    spend: number;
+    revenue: number;
+    ctr: number;
+    cvr: number;
+    roas: number;
+  }>;
+  dimension_learnings: Array<{
+    dimension: string;
+    label: string;
+    high_score_avg_ctr: number;
+    low_score_avg_ctr: number;
+    high_score_avg_roas: number;
+    low_score_avg_roas: number;
+    ctr_lift_pts: number;
+    sample_size: number;
+  }>;
 }
 
 export interface Variation {

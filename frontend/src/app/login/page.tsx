@@ -5,17 +5,18 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Microscope } from "lucide-react";
 import { apiFetch, setSession } from "@/lib/api";
+import { GlassCard, PrimaryButton, ThemeToggle } from "@/components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("demo@adautopsy.io");
   const [password, setPassword] = useState("DemoPass123!");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
+    setError(null);
     setLoading(true);
     try {
       const res = await apiFetch<{
@@ -28,69 +29,81 @@ export default function LoginPage() {
       setSession(res.access_token, res.default_workspace_id);
       router.push("/app");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed.");
+      setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0b0f19] px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#111827] p-8 shadow-2xl">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400">
-            <Microscope className="h-5 w-5" />
-          </div>
-          <span className="text-lg font-bold text-white">AdAutopsy</span>
+    <div className="adautopsy-canvas flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <div className="absolute right-6 top-6">
+        <ThemeToggle />
+      </div>
+
+      <Link href="/" className="mb-8 flex items-center gap-2.5">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-bright)]">
+          <Microscope className="h-5 w-5" />
         </div>
-        <h1 className="mt-6 text-2xl font-bold text-white">Sign in to your workspace</h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          Demo credentials are pre-filled so you can explore sample autopsies immediately.
+        <span className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+          AdAutopsy
+        </span>
+      </Link>
+
+      <GlassCard className="w-full max-w-md p-7">
+        <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          Sign in to your workspace
+        </h1>
+        <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+          Demo credentials are prefilled so you can explore the seeded creatives, video timestamps,
+          and reports immediately.
         </p>
 
         {error && (
-          <div className="mt-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+          <div className="mt-4 rounded-xl border border-[var(--error)]/30 bg-[var(--error-bg)] px-3.5 py-2.5 text-xs text-[var(--error)]">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">Email</label>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+              Work email
+            </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
+
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">Password</label>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+              Password
+            </label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-50"
-          >
+
+          <PrimaryButton type="submit" loading={loading} className="w-full">
             {loading ? "Signing in..." : "Sign in"}
-          </button>
+          </PrimaryButton>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
-          Need a workspace?{" "}
-          <Link href="/register" className="font-medium text-indigo-400 hover:text-indigo-300">
-            Create an account
+        <p className="mt-5 text-center text-xs text-[var(--text-secondary)]">
+          New to AdAutopsy?{" "}
+          <Link href="/register" className="font-medium text-[var(--accent-bright)] hover:underline">
+            Create a free workspace
           </Link>
         </p>
-      </div>
+      </GlassCard>
     </div>
   );
 }

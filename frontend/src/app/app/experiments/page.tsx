@@ -1,8 +1,16 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { FlaskConical, Trophy } from "lucide-react";
+import { FlaskConical, Plus, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import {
+  EmptyState,
+  GlassCard,
+  Modal,
+  PrimaryButton,
+  SecondaryButton,
+  StatusIndicator,
+} from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 
 interface Variant {
@@ -29,123 +37,190 @@ interface Experiment {
 export default function ExperimentsPage() {
   const [workspaceId, setWorkspaceId] = useState("");
   const [experiments, setExperiments] = useState<Experiment[]>([]);
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [hypothesis, setHypothesis] = useState("");
+  const [metric, setMetric] = useState("ctr");
+  const [creating, setCreating] = useState(false);
 
-  const load = useCallback(async (wsId: string) => {
+  const loadData = useCallback(async (wsId: string) => {
     setWorkspaceId(wsId);
     const list = await apiFetch<Experiment[]>(`/experiments?workspace_id=${wsId}`);
     setExperiments(list);
   }, []);
 
-  const createExperiment = async (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workspaceId) return;
-    await apiFetch("/experiments", {
-      method: "POST",
-      body: JSON.stringify({
-        workspace_id: workspaceId,
-        name,
-        hypothesis,
-        primary_metric: "ctr",
-      }),
-    });
-    setName("");
-    setHypothesis("");
-    await load(workspaceId);
+    setCreating(true);
+    try {
+      await apiFetch("/experiments", {
+        method: "POST",
+        body: JSON.stringify({
+          workspace_id: workspaceId,
+          name,
+          hypothesis,
+          primary_metric: metric,
+        }),
+      });
+      setOpen(false);
+      setName("");
+      setHypothesis("");
+      await loadData(workspaceId);
+    } finally {
+      setCreating(false);
+    }
   };
 
   return (
-    <AppShell onWorkspaceReady={load}>
+    <AppShell onWorkspaceReady={loadData}>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-white">A/B Testing &amp; Experiment Lab</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Structure creative split tests with hypotheses and two-proportion z-test significance checks.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              A/B Experiment Lab
+            </h1>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Promote AI replacement headlines directly into controlled split tests and verify
+              statistical significance with two-proportion z-tests.
+            </p>
+          </div>
+          <PrimaryButton onClick={() => setOpen(true)}>
+            <Plus className="h-4 w-4" />
+            New Experiment
+          </PrimaryButton>
         </div>
 
-        <form onSubmit={createExperiment} className="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <FlaskConical className="h-4 w-4 text-indigo-400" />
-            Create New Experiment
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <input
-              required
-              minLength={2}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Experiment Name (e.g. Benefit Hook vs Question Hook)"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
-            />
-            <input
-              required
-              minLength={5}
-              value={hypothesis}
-              onChange={(e) => setHypothesis(e.target.value)}
-              placeholder="Testable Hypothesis"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
-            />
-          </div>
-          <button
-            type="submit"
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-          >
-            Launch Experiment
-          </button>
-        </form>
-
-        <div className="space-y-4">
-          {experiments.map((exp) => (
-            <div key={exp.id} className="rounded-2xl border border-slate-800 bg-[#111827] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-white">{exp.name}</h2>
-                <span className="rounded-md bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold uppercase text-indigo-300">
-                  {exp.status}
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs text-slate-400">{exp.hypothesis}</p>
-
-              {exp.statistical_note && (
-                <div className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2 text-xs text-emerald-200">
-                  {exp.statistical_note}
-                </div>
-              )}
-
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {exp.variants.map((v) => {
-                  const ctr = v.impressions ? ((v.clicks / v.impressions) * 100).toFixed(2) : "0.00";
-                  const isWinner = exp.winner_variant_id === v.id;
-                  return (
-                    <div
-                      key={v.id}
-                      className={`rounded-xl border p-4 ${
-                        isWinner
-                          ? "border-emerald-500/50 bg-emerald-950/20"
-                          : "border-slate-800 bg-slate-900/60"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-white">{v.name}</span>
-                        {isWinner && (
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                            <Trophy className="h-3 w-3" /> Winner
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-2 grid grid-cols-3 gap-2 text-xs text-slate-300">
-                        <div>Impr: {v.impressions.toLocaleString()}</div>
-                        <div>Clicks: {v.clicks.toLocaleString()}</div>
-                        <div className="font-semibold text-indigo-300">CTR: {ctr}%</div>
-                      </div>
+        {experiments.length === 0 ? (
+          <EmptyState
+            title="No A/B experiments yet"
+            description="Create a new experiment or promote any AI Improvement Studio variation in 1 click from an Autopsy Report."
+            action={<PrimaryButton onClick={() => setOpen(true)}>Create Experiment</PrimaryButton>}
+          />
+        ) : (
+          <div className="space-y-4">
+            {experiments.map((exp) => (
+              <GlassCard key={exp.id} className="p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <FlaskConical className="h-4 w-4 text-[var(--accent-bright)]" />
+                      <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                        {exp.name}
+                      </h2>
                     </div>
-                  );
-                })}
-              </div>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">{exp.hypothesis}</p>
+                  </div>
+                  <StatusIndicator
+                    status={exp.status === "completed" ? "success" : "info"}
+                    label={`${exp.status} • ${exp.primary_metric.toUpperCase()}`}
+                  />
+                </div>
+
+                {exp.statistical_note && (
+                  <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                    {exp.statistical_note}
+                  </div>
+                )}
+
+                {exp.variants.length > 0 && (
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    {exp.variants.map((v) => {
+                      const isWinner = exp.winner_variant_id === v.id;
+                      const ctr = v.impressions ? ((v.clicks / v.impressions) * 100).toFixed(2) : "—";
+                      return (
+                        <div
+                          key={v.id}
+                          className={`rounded-xl border p-4 text-xs ${
+                            isWinner
+                              ? "border-[var(--success)]/40 bg-[var(--success-bg)]"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-secondary)]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              {v.name}
+                            </span>
+                            {isWinner && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--success)]">
+                                <Trophy className="h-3.5 w-3.5" /> Winner
+                              </span>
+                            )}
+                          </div>
+                          {v.headline && (
+                            <p className="mt-1.5 text-[var(--text-secondary)]">&ldquo;{v.headline}&rdquo;</p>
+                          )}
+                          <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-[var(--text-muted)] tabular-nums">
+                            <span>Imp: {v.impressions.toLocaleString()}</span>
+                            <span>Clicks: {v.clicks.toLocaleString()}</span>
+                            <span>CTR: {ctr === "—" ? "—" : `${ctr}%`}</span>
+                            <span>Conv: {v.conversions}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </GlassCard>
+            ))}
+          </div>
+        )}
+
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Create A/B Experiment"
+          description="Define a clear hypothesis and primary metric to validate creative changes."
+        >
+          <form onSubmit={handleCreate} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                Experiment Name
+              </label>
+              <input
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g., Quantified Proof Hook vs Benefit Hook"
+                className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              />
             </div>
-          ))}
-        </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                Hypothesis
+              </label>
+              <textarea
+                required
+                rows={3}
+                value={hypothesis}
+                onChange={(e) => setHypothesis(e.target.value)}
+                placeholder="Leading with a quantified customer proof point will lift CTR by >20%."
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                Primary Metric
+              </label>
+              <select
+                value={metric}
+                onChange={(e) => setMetric(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              >
+                <option value="ctr">Click-Through Rate (CTR)</option>
+                <option value="cvr">Conversion Rate (CVR)</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <SecondaryButton type="button" onClick={() => setOpen(false)}>
+                Cancel
+              </SecondaryButton>
+              <PrimaryButton type="submit" loading={creating}>
+                Create Experiment
+              </PrimaryButton>
+            </div>
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

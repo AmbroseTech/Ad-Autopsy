@@ -13,6 +13,8 @@ from app.models.entities import (
     Competitor,
     CompetitorCreative,
     Creative,
+    Experiment,
+    ExperimentVariant,
     GeneratedVariation,
     HookItem,
     User,
@@ -21,6 +23,7 @@ from app.schemas.schemas import (
     AssistantChatRequest,
     CompetitorCreate,
     CompetitorCreativeCreate,
+    ExperimentOut,
     HookGenerateRequest,
     HookOut,
     VariationGenerateRequest,
@@ -97,6 +100,67 @@ def toggle_save_variation(
     db.commit()
     db.refresh(var)
     return var
+
+
+@router.post("/variations/{variation_id}/promote-experiment", response_model=ExperimentOut, status_code=status.HTTP_201_CREATED)
+def promote_variation_to_experiment(
+    variation_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Promote an AI Improvement Studio variation directly into a live A/B Experiment (Control vs Challenger)."""
+    var = db.query(GeneratedVariation).filter(GeneratedVariation.id == variation_id).first()
+    if not var:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variation not found.")
+    require_workspace_member(var.workspace_id, current_user, db, allowed_roles={"owner", "admin", "editor"})
+
+    creative = db.query(Creative).filter(Creative.id == var.creative_id).first()
+    if not creative:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Original creative not found.")
+
+    var.is_saved = True
+    exp = Experiment(
+        workspace_id=var.workspace_id,
+        name=f"Headline Test: {var.angle.replace('_', ' ').title()} vs Control ({creative.title[:36]})",
+        hypothesis=var.difference_explanation or f"Testing {var.angle} angle against current control creative to lift CTR.",
+        primary_metric="ctr",
+        status="draft",
+        statistical_note="Awaiting live campaign results. Enter real impressions and clicks for both variants to evaluate significance.",
+    )
+    db.add(exp)
+    db.flush()
+
+    db.add_all(
+        [
+            ExperimentVariant(
+                experiment_id=exp.id,
+                creative_id=creative.id,
+                name="Control — Original Creative",
+                headline=creative.headline or creative.title,
+                impressions=0,
+                clicks=0,
+                conversions=0,
+                spend=0.0,
+            ),
+            ExperimentVariant(
+                experiment_id=exp.id,
+                creative_id=creative.id,
+                name=f"Challenger — {var.angle.replace('_', ' ').title()} Angle",
+                headline=var.headline,
+                impressions=0,
+                clicks=0,
+                conversions=0,
+                spend=0.0,
+            ),
+        ]
+    )
+    db.commit()
+    return (
+        db.query(Experiment)
+        .options(selectinload(Experiment.variants))
+        .filter(Experiment.id == exp.id)
+        .first()
+    )
 
 
 # --- Hook Lab ---

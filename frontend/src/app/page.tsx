@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
+  Clock,
   FileText,
   FlaskConical,
   Microscope,
@@ -10,223 +13,305 @@ import {
   Sparkles,
   Swords,
 } from "lucide-react";
+import { GlassCard, ScoreBadge, ThemeToggle } from "@/components/ui";
+
+const DIFFERENTIATORS = [
+  {
+    icon: Clock,
+    title: "Video Autopsy with Timestamps",
+    description:
+      "Scrub directly to weak moments (0:00–0:03 hook drop, mid-roll pacing gaps, weak end cards) with evidence-backed fixes.",
+  },
+  {
+    icon: Swords,
+    title: "Creative Battle",
+    description:
+      "Pit two ads head-to-head across all 10 diagnostic dimensions, compare strengths, and identify exactly what to test next.",
+  },
+  {
+    icon: FileText,
+    title: "Agency-Ready Branded Reports",
+    description:
+      "Upload a client ad and export a white-label executive PDF or revocable client share link in seconds.",
+  },
+  {
+    icon: Sparkles,
+    title: "From Diagnosis to Replacement",
+    description:
+      "Generate 5 distinct copy alternatives with clear angle explanations and promote any winner into an A/B experiment in 1 click.",
+  },
+  {
+    icon: BarChart3,
+    title: "Learn from Real Campaign Results",
+    description:
+      "Connect your Ad Health Scores to real imported CSV performance data to see which creative traits lift CTR and ROAS.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Zero Fabricated Metrics",
+    description:
+      "Every finding separates directly observed evidence from optimization hypotheses with explicit confidence scores.",
+  },
+];
 
 const DIMENSIONS = [
-  "Hook Strength",
-  "Message Clarity",
-  "Value Proposition",
-  "Visual Hierarchy",
-  "CTA Effectiveness",
-  "Brand Consistency",
-  "Trust & Credibility",
-  "Audience Relevance",
-  "Platform Suitability",
-  "Technical Quality",
+  { label: "Hook Strength", score: 88 },
+  { label: "Message Clarity", score: 84 },
+  { label: "Value Proposition", score: 91 },
+  { label: "Visual Hierarchy", score: 79 },
+  { label: "CTA Effectiveness", score: 86 },
+  { label: "Brand Consistency", score: 82 },
+  { label: "Trust & Credibility", score: 90 },
+  { label: "Audience Relevance", score: 85 },
+  { label: "Platform Suitability", score: 88 },
+  { label: "Technical Quality", score: 92 },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#0b0f19] text-slate-100">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b0f19]/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+    <div className="adautopsy-canvas min-h-screen text-[var(--text-primary)]">
+      {/* Floating Glass Top Navigation */}
+      <header className="glass-navbar sticky top-0 z-40">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400 ring-1 ring-indigo-500/40">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-bright)]">
               <Microscope className="h-4 w-4" />
             </div>
-            <span className="text-lg font-bold tracking-tight text-white">AdAutopsy</span>
+            <span className="text-[15px] font-semibold tracking-tight">AdAutopsy</span>
           </Link>
-          <nav className="hidden items-center gap-8 text-sm text-slate-300 md:flex">
-            <a href="#how-it-works" className="hover:text-white">How It Works</a>
-            <a href="#health-score" className="hover:text-white">10-Point Score</a>
-            <Link href="/pricing" className="hover:text-white">Pricing</Link>
+
+          <nav className="hidden items-center gap-6 text-sm text-[var(--text-secondary)] md:flex">
+            <a href="#capabilities" className="transition hover:text-[var(--text-primary)]">
+              Capabilities
+            </a>
+            <a href="#scoring" className="transition hover:text-[var(--text-primary)]">
+              10-Dimension Score
+            </a>
+            <Link href="/pricing" className="transition hover:text-[var(--text-primary)]">
+              Pricing
+            </Link>
           </nav>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
             <Link
               href="/login"
-              className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
+              className="rounded-xl px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               Sign in
             </Link>
             <Link
               href="/register"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(255,120,73,0.28)] transition hover:bg-[var(--accent-bright)]"
             >
-              Start Free Audit
+              Start Free
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-slate-800/70">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.18),_transparent_60%)]" />
-        <div className="mx-auto max-w-7xl px-6 py-20 lg:py-28">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-300">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Evidence-backed creative intelligence &bull; Zero fabricated ad metrics
+      {/* Hero Section */}
+      <section className="adautopsy-grid-subtle relative overflow-hidden border-b border-[var(--border-subtle)]">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-24">
+          <div className="lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3 py-1 text-xs font-medium text-[var(--accent-bright)]">
+              <Sparkles className="h-3.5 w-3.5" />
+              Evidence-Backed Advertising Intelligence
             </div>
-            <h1 className="text-4xl font-bold tracking-tight text-white sm:text-6xl">
-              Find out why your ads work, why they fail, and how to make them better.
+            <h1 className="mt-5 text-4xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
+              Upload an ad. Discover what&apos;s wrong.{" "}
+              <span className="text-[var(--accent-bright)]">Prove the fix worked.</span>
             </h1>
-            <p className="mt-6 text-lg leading-relaxed text-slate-300">
-              Upload any image, video, or copy creative. AdAutopsy pinpoints the exact visual,
-              structural, and messaging leaks with confidence scores, generates testable
-              replacements, and connects directly to real campaign results.
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+              AdAutopsy dissects image, video, and copy creatives across 10 measurable dimensions,
+              pinpoints weak video timestamps, generates 5 replacement angles, and connects creative
+              scores to your real imported campaign results.
             </p>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                href="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500"
+                href="/login"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-6 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(255,120,73,0.3)] transition hover:bg-[var(--accent-bright)]"
               >
-                Run Your First Autopsy
+                Open Live Demo Workspace
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/login?demo=1"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white"
+                href="/pricing"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] px-5 text-sm font-medium text-[var(--text-primary)] backdrop-blur-md transition hover:border-[var(--border-strong)]"
               >
-                Explore Live Sample Report
+                View Plans
               </Link>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center gap-5 text-xs text-[var(--text-muted)]">
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                Zero fabricated CTR/ROAS
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                Interactive Video Timestamps
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                Agency White-Label PDFs
+              </span>
             </div>
           </div>
 
-          {/* Sample Autopsy Preview Card */}
-          <div className="mx-auto mt-16 max-w-5xl rounded-2xl border border-slate-800 bg-[#111827]/95 p-6 shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-              <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-indigo-400">
-                  Live Diagnostic Snapshot
+          {/* Live Diagnostic Preview Card */}
+          <div className="lg:col-span-5">
+            <GlassCard className="p-6">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
+                <div>
+                  <div className="text-xs font-medium text-[var(--text-muted)]">
+                    Sample Diagnostic Snapshot
+                  </div>
+                  <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
+                    Kinetix Night Reset — 18s TikTok Video
+                  </div>
                 </div>
-                <h2 className="mt-1 text-lg font-semibold text-white">
-                  Kinetix Sleep — 28-Min Faster Rest (Meta 1:1)
-                </h2>
+                <ScoreBadge score={86} grade="A-" size="md" />
               </div>
-              <div className="flex items-center gap-3">
-                <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-sm font-bold text-emerald-300">
-                  Ad Health Score: 86.4 / 100 (B+)
-                </span>
-                <span className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs text-slate-300">
-                  Confidence: 87%
-                </span>
+
+              {/* Mini Video Timeline preview */}
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                  <span>Timestamped Moment Autopsy</span>
+                  <span className="font-mono tabular-nums">0:00 — 0:18</span>
+                </div>
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  <div className="rounded-lg border border-[var(--success)]/40 bg-[var(--success-bg)] px-2 py-1.5 text-center text-[10px] font-medium text-[var(--success)]">
+                    0:00 Hook OK
+                  </div>
+                  <div className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-2 py-1.5 text-center text-[10px] font-medium text-[var(--warning)]">
+                    0:03 Proof
+                  </div>
+                  <div className="rounded-lg border border-[var(--info)]/40 bg-[var(--info-bg)] px-2 py-1.5 text-center text-[10px] font-medium text-[var(--info)]">
+                    0:08 Pacing
+                  </div>
+                  <div className="rounded-lg border border-[var(--error)]/40 bg-[var(--error-bg)] px-2 py-1.5 text-center text-[10px] font-medium text-[var(--error)]">
+                    0:15 Weak CTA
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                <div className="text-xs font-semibold uppercase text-emerald-400">Directly Observed</div>
-                <div className="mt-1 text-sm font-semibold text-white">Strong Native 1:1 HD Format</div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                  1080x1080px creative with high figure-ground luminance contrast and quantified social proof in headline.
-                </p>
+
+              {/* Mini findings */}
+              <div className="mt-4 space-y-2.5">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)]">
+                    <span>Generic closing CTA (&quot;Learn More&quot;)</span>
+                    <span className="text-[11px] font-semibold text-[var(--error)]">0:15–0:18</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    Replace with specific action + risk reversal (&quot;Start 60-Day Trial&quot;) to lift click intent.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-bg)] p-3">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--accent-bright)]">
+                    <FlaskConical className="h-3.5 w-3.5" />
+                    <span>5 Replacement Angles Ready &rarr; 1-Click A/B Experiment</span>
+                  </div>
+                </div>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                <div className="text-xs font-semibold uppercase text-amber-400">Optimization Hypothesis</div>
-                <div className="mt-1 text-sm font-semibold text-white">Test Curiosity vs Proof Hook</div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                  Split-test a pain-point opening line against the current proof headline while keeping the 60-day trial CTA fixed.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                <div className="text-xs font-semibold uppercase text-indigo-400">Next Action</div>
-                <div className="mt-1 text-sm font-semibold text-white">5 Ready-to-Test Variations</div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                  Export a white-label client PDF report or push variations straight into the A/B Experiment Lab.
-                </p>
-              </div>
-            </div>
+            </GlassCard>
           </div>
         </div>
       </section>
 
-      {/* Core Capabilities */}
-      <section id="how-it-works" className="mx-auto max-w-7xl px-6 py-20">
+      {/* 6 Core Differentiators */}
+      <section id="capabilities" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <h2 className="text-3xl font-bold text-white">From diagnosis to winning creative</h2>
-          <p className="mt-3 text-slate-400">
-            Built for founders, performance marketers, and agencies who want disciplined creative evidence instead of vague AI opinions.
+          <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            Built for performance marketers and agencies who demand evidence
+          </h2>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
+            Every workflow connects directly from creative diagnosis to rewrite, experiment, client
+            report, and real campaign validation.
           </p>
         </div>
-        <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {[
-            {
-              icon: Microscope,
-              title: "Deterministic Autopsy Engine",
-              desc: "Inspects resolution, luminance contrast, aspect ratio, readability, hook triggers, CTA verbs, and trust markers even without external AI APIs.",
-            },
-            {
-              icon: Sparkles,
-              title: "Improvement Studio & Hook Lab",
-              desc: "Generates differentiated rewrites across 10 strategic angles (direct, curiosity, benefit, trust, concise) with clear test hypotheses.",
-            },
-            {
-              icon: Swords,
-              title: "Creative Battle Comparisons",
-              desc: "Put two creatives head-to-head across all 10 dimensions to see which wins each pillar and what single variable to split-test next.",
-            },
-            {
-              icon: BarChart3,
-              title: "Real Performance Analytics",
-              desc: "Import actual campaign CSVs to calculate real CTR, CPC, CPM, CVR, and ROAS — zero fabricated numbers.",
-            },
-            {
-              icon: FlaskConical,
-              title: "A/B Experiment Lab",
-              desc: "Track control vs challenger variants with automatic two-proportion z-test statistical significance checks.",
-            },
-            {
-              icon: FileText,
-              title: "Agency White-Label Reports",
-              desc: "Export executive PDF autopsies and generate revocable public client share links without exposing workspace internals.",
-            },
-          ].map((item) => {
+
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {DIFFERENTIATORS.map((item) => {
             const Icon = item.icon;
             return (
-              <div
-                key={item.title}
-                className="rounded-2xl border border-slate-800 bg-[#111827]/80 p-6 transition hover:border-indigo-500/40"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
+              <GlassCard key={item.title} className="p-6 hover:border-[var(--border-strong)]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-bright)]">
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="mt-4 text-base font-semibold text-white">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">{item.desc}</p>
-              </div>
+                <h3 className="mt-4 text-base font-semibold text-[var(--text-primary)]">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {item.description}
+                </p>
+              </GlassCard>
             );
           })}
         </div>
       </section>
 
-      {/* 10 Dimensions */}
-      <section id="health-score" className="border-y border-slate-800/80 bg-[#0e1424]/70 py-16">
-        <div className="mx-auto max-w-7xl px-6">
-          <h2 className="text-2xl font-bold text-white">The 10-Dimension Ad Health Score</h2>
-          <p className="mt-2 text-sm text-slate-400">
-            Every score includes explicit confidence and links directly to observable evidence.
-          </p>
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {DIMENSIONS.map((dim, i) => (
-              <div
-                key={dim}
-                className="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-[#111827] px-4 py-3 text-sm font-medium text-slate-200"
-              >
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span>
-                  {i + 1}. {dim}
-                </span>
-              </div>
+      {/* 10-Dimension Ad Health Score */}
+      <section
+        id="scoring"
+        className="border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50"
+      >
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+                10-Dimension Ad Health Score
+              </h2>
+              <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+                Deterministic creative auditing with transparent rationales and confidence bands.
+              </p>
+            </div>
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-bright)] hover:underline"
+            >
+              Run your first autopsy free <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {DIMENSIONS.map((d) => (
+              <GlassCard key={d.label} solid className="p-4">
+                <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
+                  <span className="truncate">{d.label}</span>
+                  <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                    {d.score}
+                  </span>
+                </div>
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-secondary)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent)]"
+                    style={{ width: `${d.score}%` }}
+                  />
+                </div>
+              </GlassCard>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-xs text-slate-500">
-        <div>&copy; {new Date().getFullYear()} AdAutopsy. Evidence-backed advertising intelligence.</div>
-        <div className="flex gap-6">
-          <Link href="/pricing" className="hover:text-slate-300">Pricing</Link>
-          <Link href="/login" className="hover:text-slate-300">Sign in</Link>
-          <Link href="/register" className="hover:text-slate-300">Create account</Link>
+      <footer className="border-t border-[var(--border-subtle)] py-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-[var(--text-muted)] sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2">
+            <Microscope className="h-4 w-4 text-[var(--accent)]" />
+            <span>AdAutopsy &mdash; Evidence-backed creative intelligence</span>
+          </div>
+          <div className="flex items-center gap-5">
+            <Link href="/pricing" className="hover:text-[var(--text-primary)]">
+              Pricing
+            </Link>
+            <Link href="/login" className="hover:text-[var(--text-primary)]">
+              Sign in
+            </Link>
+            <Link href="/register" className="hover:text-[var(--text-primary)]">
+              Create account
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
