@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Microscope } from "lucide-react";
 import { apiFetch, setSession } from "@/lib/api";
 import { GlassCard, PrimaryButton, ThemeToggle } from "@/components/ui";
+import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -71,7 +72,19 @@ export default function RegisterPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <div className="mt-5">
+          <GoogleAuthButton label="Sign up with Google" onError={setError} />
+        </div>
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            or register with email
+          </span>
+          <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
               Full name

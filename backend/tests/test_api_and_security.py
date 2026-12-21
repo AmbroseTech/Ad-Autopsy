@@ -328,3 +328,66 @@ def test_variation_promote_to_experiment_and_performance_correlations(client):
     assert corr["matched_count"] == 2
     assert corr["matched_creatives"][0]["title"] == "Strong Ad A"
     assert len(corr["dimension_learnings"]) >= 1
+
+
+def test_google_oauth_flow(client, monkeypatch):
+    from urllib.parse import parse_qs, urlparse
+
+    from app.api.v1 import auth as auth_module
+    from app.core.config import get_settings
+
+    settings = get_settings()
+
+    # Unconfigured by default -> config reports disabled and start returns 503
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "")
+    assert client.get("/api/v1/auth/google/config").json() == {"enabled": False}
+    assert client.get("/api/v1/auth/google/start").status_code == 503
+
+    # Configured -> returns valid Google authorization URL with signed state token
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-google-secret")
+    assert client.get("/api/v1/auth/google/config").json() == {"enabled": True}
+
+    start_res = client.get("/api/v1/auth/google/start")
+    assert start_res.status_code == 200
+    auth_url = start_res.json()["authorization_url"]
+    parsed = urlparse(auth_url)
+    assert parsed.netloc == "accounts.google.com"
+    state = parse_qs(parsed.query)["state"][0]
+
+    # Invalid state is rejected
+    bad_state_res = client.post(
+        "/api/v1/auth/google/callback",
+        json={"code": "fake-code-123", "state": "invalid-state-token"},
+    )
+    assert bad_state_res.status_code == 400
+
+    # Valid state + verified Google profile provisions a new user & workspace
+    monkeypatch.setattr(
+        auth_module,
+        "_fetch_google_profile",
+        lambda code: {
+            "email": "google.founder@example.com",
+            "email_verified": True,
+            "name": "Google Founder",
+        },
+    )
+    cb1 = client.post(
+        "/api/v1/auth/google/callback",
+        json={"code": "valid-code-123", "state": state},
+    )
+    assert cb1.status_code == 200, cb1.text
+    body1 = cb1.json()
+    assert body1["user"]["email"] == "google.founder@example.com"
+    assert body1["default_workspace_id"] is not None
+
+    # Subsequent sign-in logs into the same user & workspace
+    cb2 = client.post(
+        "/api/v1/auth/google/callback",
+        json={"code": "valid-code-456", "state": state},
+    )
+    assert cb2.status_code == 200, cb2.text
+    body2 = cb2.json()
+    assert body2["user"]["id"] == body1["user"]["id"]
+    assert body2["default_workspace_id"] == body1["default_workspace_id"]

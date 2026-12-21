@@ -59,8 +59,17 @@ class Settings(BaseSettings):
     PESAPAL_IPN_URL: str = "http://localhost:8000/api/v1/billing/webhooks/provider"
     PESAPAL_WEBHOOK_SECRET: str = ""
 
+    # Optional Google OAuth 2.0 (Sign in with Google)
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = "http://localhost:3000/auth/google/callback"
+
     # Rate Limiting
     RATE_LIMIT_REQUESTS_PER_MINUTE: int = 120
+
+    @property
+    def google_oauth_enabled(self) -> bool:
+        return bool(self.GOOGLE_CLIENT_ID.strip() and self.GOOGLE_CLIENT_SECRET.strip())
 
     @property
     def cors_origins_list(self) -> List[str]:

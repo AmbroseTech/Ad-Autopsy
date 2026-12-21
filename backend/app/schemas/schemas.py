@@ -29,6 +29,19 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class GoogleOAuthConfigResponse(BaseModel):
+    enabled: bool
+
+
+class GoogleOAuthStartResponse(BaseModel):
+    authorization_url: str
+
+
+class GoogleOAuthCallbackRequest(BaseModel):
+    code: str = Field(min_length=4, max_length=2048)
+    state: str = Field(min_length=8, max_length=2048)
+
+
 class UserOut(ORMModel):
     id: str
     email: str
